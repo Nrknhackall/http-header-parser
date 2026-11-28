@@ -1,0 +1,48 @@
+import unittest
+
+from http_header_parser import parse_header_block
+
+
+class HeaderParseTests(unittest.TestCase):
+    def test_status_and_headers(self):
+        result = parse_header_block("HTTP/1.1 200 OK\nContent-Type: text/plain\n")
+        self.assertEqual(result["status"], {"version": "1.1", "code": 200, "reason": "OK"})
+        self.assertEqual(result["headers"][0]["lowerName"], "content-type")
+
+    def test_http2_status(self):
+        self.assertEqual(parse_header_block("HTTP/2 204\n")["status"]["code"], 204)
+
+    def test_duplicate_names_case_insensitive(self):
+        result = parse_header_block("X-Test: one\nx-test: two\n")
+        self.assertEqual(result["duplicateHeaderNames"], ["x-test"])
+        self.assertTrue(all(field["duplicate"] for field in result["headers"]))
+
+    def test_empty_value(self):
+        self.assertEqual(parse_header_block("X-Empty:\n")["headers"][0]["value"], "")
+
+    def test_folded_line_appended(self):
+        result = parse_header_block("X-Long: first\n  second\n\tthird\n")
+        self.assertEqual(result["headers"][0]["value"], "first second third")
+
+    def test_blank_separator_ignored(self):
+        self.assertEqual(len(parse_header_block("HTTP/1.0 404 Missing\n\nX: y\n")["headers"]), 1)
+
+    def test_malformed_line_fails_with_line_number(self):
+        with self.assertRaisesRegex(ValueError, "line 2"):
+            parse_header_block("X: ok\nbad line\n")
+
+    def test_invalid_header_name(self):
+        with self.assertRaisesRegex(ValueError, "invalid header name"):
+            parse_header_block("Bad Name: x\n")
+
+    def test_continuation_without_header(self):
+        with self.assertRaisesRegex(ValueError, "continuation"):
+            parse_header_block("  orphan\n")
+
+    def test_empty_input_fails(self):
+        with self.assertRaisesRegex(ValueError, "no status"):
+            parse_header_block("\n")
+
+
+if __name__ == "__main__":
+    unittest.main()
