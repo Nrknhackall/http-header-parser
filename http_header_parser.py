@@ -22,7 +22,10 @@ def parse_header_block(text: str) -> dict[str, object]:
         if status is None:
             match = _STATUS.fullmatch(line.strip())
             if match:
-                status = {"version": match.group(1), "code": int(match.group(2)), "reason": match.group(3) or ""}
+                code = int(match.group(2))
+                if not 100 <= code <= 599:
+                    raise ValueError(f"line {line_number}: invalid HTTP status code {code}")
+                status = {"version": match.group(1), "code": code, "reason": match.group(3) or ""}
                 continue
         if line[:1] in (" ", "\t"):
             if not fields:
