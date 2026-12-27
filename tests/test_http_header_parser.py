@@ -27,6 +27,16 @@ class HeaderParseTests(unittest.TestCase):
     def test_empty_value(self):
         self.assertEqual(parse_header_block("X-Empty:\n")["headers"][0]["value"], "")
 
+    def test_unicode_line_separator_is_opaque_header_value(self):
+        value = "left\u2028right"
+        result = parse_header_block(f"X-Text: {value}\r\n")
+        self.assertEqual(result["headers"][0]["value"], value)
+
+    def test_non_ascii_next_line_separator_is_opaque_header_value(self):
+        value = "left\u0085right"
+        result = parse_header_block(f"X-Text: {value}\r\n")
+        self.assertEqual(result["headers"][0]["value"], value)
+
     def test_folded_line_appended(self):
         result = parse_header_block("X-Long: first\n  second\n\tthird\n")
         self.assertEqual(result["headers"][0]["value"], "first second third")
