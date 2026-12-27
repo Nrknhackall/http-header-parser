@@ -27,6 +27,21 @@ class HeaderParseTests(unittest.TestCase):
     def test_empty_value(self):
         self.assertEqual(parse_header_block("X-Empty:\n")["headers"][0]["value"], "")
 
+    def test_header_values_reject_control_characters_but_allow_tab(self):
+        self.assertEqual(parse_header_block("X-Tab: left\tright\n")["headers"][0]["value"], "left\tright")
+        for control in ("\x00", "\x01", "\x07", "\x1f", "\x7f"):
+            with self.subTest(control=ord(control)), self.assertRaisesRegex(ValueError, "control character in header value"):
+                parse_header_block(f"X-Control: left{control}right\n")
+
+    def test_folded_value_rejects_control_character(self):
+        with self.assertRaisesRegex(ValueError, "line 2: invalid control character in header value"):
+            parse_header_block("X-Folded: first\n \x00second\n")
+
+    def test_status_reason_rejects_control_characters(self):
+        for control in ("\x00", "\x01", "\x07", "\x1f", "\x7f"):
+            with self.subTest(control=ord(control)), self.assertRaisesRegex(ValueError, "control character in HTTP reason phrase"):
+                parse_header_block(f"HTTP/1.1 200 OK{control}bad\n")
+
     def test_unicode_line_separator_is_opaque_header_value(self):
         value = "left\u2028right"
         result = parse_header_block(f"X-Text: {value}\r\n")
