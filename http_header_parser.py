@@ -8,8 +8,9 @@ import re
 import sys
 from pathlib import Path
 
-_STATUS = re.compile(r"^HTTP/(\d(?:\.\d)?|2)\s+(\d{3})(?:\s+(.*))?$")
+_STATUS = re.compile(r"^HTTP/(\d(?:\.\d)?|2)[ \t]+(\d{3})(?:[ \t]+(.*))?$")
 _NAME = re.compile(r"^[!#$%&'*+.^_`|~0-9A-Za-z-]+$")
+_INVALID_FIELD_CONTROL = re.compile(r"[\x00-\x08\x0A-\x1F\x7F]")
 
 
 def parse_header_block(text: str) -> dict[str, object]:
@@ -22,24 +23,33 @@ def parse_header_block(text: str) -> dict[str, object]:
         if not line:
             continue
         if status is None:
-            match = _STATUS.fullmatch(line.strip())
+            match = _STATUS.fullmatch(line.strip(" \t"))
             if match:
                 code = int(match.group(2))
                 if not 100 <= code <= 599:
                     raise ValueError(f"line {line_number}: invalid HTTP status code {code}")
-                status = {"version": match.group(1), "code": code, "reason": match.group(3) or ""}
+                reason = match.group(3) or ""
+                if _INVALID_FIELD_CONTROL.search(reason):
+                    raise ValueError(f"line {line_number}: invalid control character in HTTP reason phrase")
+                status = {"version": match.group(1), "code": code, "reason": reason}
                 continue
         if line[:1] in (" ", "\t"):
             if not fields:
                 raise ValueError(f"line {line_number}: continuation without a preceding header")
-            fields[-1]["value"] += " " + line.strip()
+            continuation = line.strip(" \t")
+            if _INVALID_FIELD_CONTROL.search(continuation):
+                raise ValueError(f"line {line_number}: invalid control character in header value")
+            fields[-1]["value"] += " " + continuation
             continue
         if ":" not in line:
             raise ValueError(f"line {line_number}: expected Name: value")
         name, value = line.split(":", 1)
         if not _NAME.fullmatch(name):
             raise ValueError(f"line {line_number}: invalid header name {name!r}")
-        fields.append({"name": name, "lowerName": name.lower(), "value": value.strip(" \t")})
+        value = value.strip(" \t")
+        if _INVALID_FIELD_CONTROL.search(value):
+            raise ValueError(f"line {line_number}: invalid control character in header value")
+        fields.append({"name": name, "lowerName": name.lower(), "value": value})
     if not fields and status is None:
         raise ValueError("input contains no status line or headers")
     counts: dict[str, int] = {}
