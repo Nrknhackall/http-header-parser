@@ -12,6 +12,13 @@ class HeaderParseTests(unittest.TestCase):
     def test_http2_status(self):
         self.assertEqual(parse_header_block("HTTP/2 204\n")["status"]["code"], 204)
 
+    def test_status_codes_must_be_in_http_range(self):
+        self.assertEqual(parse_header_block("HTTP/1.1 100\n")["status"]["code"], 100)
+        self.assertEqual(parse_header_block("HTTP/1.1 599\n")["status"]["code"], 599)
+        for code in ("000", "099", "600", "999"):
+            with self.subTest(code=code), self.assertRaisesRegex(ValueError, "line 1: invalid HTTP status code"):
+                parse_header_block(f"HTTP/1.1 {code}\n")
+
     def test_duplicate_names_case_insensitive(self):
         result = parse_header_block("X-Test: one\nx-test: two\n")
         self.assertEqual(result["duplicateHeaderNames"], ["x-test"])

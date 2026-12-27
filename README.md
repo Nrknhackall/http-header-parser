@@ -14,7 +14,7 @@ py http_header_parser.py response-headers.txt
 Get-Content response-headers.txt -Raw | py http_header_parser.py -
 ```
 
-Accepts an optional `HTTP/version status [reason]` line, followed by `Name: value` lines. Obsolete folded lines are unfolded for inspection. Input after a blank line is treated as headers too; pass only the header block. Invalid lines and header names return exit code `2` with a line number.
+Accepts an optional `HTTP/version status [reason]` line with a status code from 100 through 599, followed by `Name: value` lines. Obsolete folded lines are unfolded for inspection. Input after a blank line is treated as headers too; pass only the header block. Invalid lines, status codes, and header names return exit code `2` with a line number.
 
 ## Tests
 
