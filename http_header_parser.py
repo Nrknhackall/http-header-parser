@@ -13,7 +13,9 @@ _NAME = re.compile(r"^[!#$%&'*+.^_`|~0-9A-Za-z-]+$")
 
 
 def parse_header_block(text: str) -> dict[str, object]:
-    lines = text.splitlines()
+    # HTTP field values can contain obs-text; Unicode line separators are data,
+    # not HTTP line boundaries.
+    lines = re.split(r"\r\n|\r|\n", text)
     status: dict[str, object] | None = None
     fields: list[dict[str, object]] = []
     for line_number, line in enumerate(lines, start=1):
