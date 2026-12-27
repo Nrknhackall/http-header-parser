@@ -66,7 +66,10 @@ def main(argv: list[str] | None = None) -> int:
     parser.add_argument("file", help="UTF-8 header text file, or - for standard input")
     args = parser.parse_args(argv)
     try:
-        text = sys.stdin.read() if args.file == "-" else Path(args.file).read_text(encoding="utf-8-sig")
+        if args.file == "-":
+            text = sys.stdin.read().removeprefix("\ufeff")
+        else:
+            text = Path(args.file).read_text(encoding="utf-8-sig")
         result = parse_header_block(text)
     except (OSError, UnicodeError, ValueError) as exc:
         print(f"http-header-parser: {exc}", file=sys.stderr)

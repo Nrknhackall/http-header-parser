@@ -1,6 +1,12 @@
+import contextlib
+import io
+import json
+from pathlib import Path
+import tempfile
 import unittest
+from unittest.mock import patch
 
-from http_header_parser import parse_header_block
+from http_header_parser import main, parse_header_block
 
 
 class HeaderParseTests(unittest.TestCase):
@@ -74,6 +80,25 @@ class HeaderParseTests(unittest.TestCase):
     def test_empty_input_fails(self):
         with self.assertRaisesRegex(ValueError, "no status"):
             parse_header_block("\n")
+
+    def test_stdin_accepts_the_same_utf8_bom_as_file_input(self):
+        text = "HTTP/1.1 200 OK\nX-Test: ok\n"
+        with tempfile.TemporaryDirectory() as folder:
+            source = Path(folder) / "headers.txt"
+            source.write_bytes(b"\xef\xbb\xbf" + text.encode("utf-8"))
+
+            file_output = io.StringIO()
+            with contextlib.redirect_stdout(file_output):
+                file_status = main([str(source)])
+
+            stdin_output = io.StringIO()
+            with patch("sys.stdin", io.StringIO("\ufeff" + text)), \
+                    contextlib.redirect_stdout(stdin_output):
+                stdin_status = main(["-"])
+
+        self.assertEqual(stdin_status, file_status)
+        self.assertEqual(json.loads(stdin_output.getvalue()), json.loads(file_output.getvalue()))
+        self.assertEqual(json.loads(stdin_output.getvalue())["headers"][0]["name"], "X-Test")
 
 
 if __name__ == "__main__":
