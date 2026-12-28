@@ -18,6 +18,10 @@ class HeaderParseTests(unittest.TestCase):
     def test_http2_status(self):
         self.assertEqual(parse_header_block("HTTP/2 204\n")["status"]["code"], 204)
 
+    def test_status_line_must_precede_header_fields(self):
+        with self.assertRaisesRegex(ValueError, "line 2: status line must precede headers"):
+            parse_header_block("X-Trace: present\nHTTP/1.1 200 OK\n")
+
     def test_status_codes_must_be_in_http_range(self):
         self.assertEqual(parse_header_block("HTTP/1.1 100\n")["status"]["code"], 100)
         self.assertEqual(parse_header_block("HTTP/1.1 599\n")["status"]["code"], 599)

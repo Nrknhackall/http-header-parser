@@ -25,6 +25,8 @@ def parse_header_block(text: str) -> dict[str, object]:
         if status is None:
             match = _STATUS.fullmatch(line.strip(" \t"))
             if match:
+                if fields:
+                    raise ValueError(f"line {line_number}: status line must precede headers")
                 code = int(match.group(2))
                 if not 100 <= code <= 599:
                     raise ValueError(f"line {line_number}: invalid HTTP status code {code}")
